@@ -31,6 +31,19 @@ html.dark {
   color-scheme: dark;
 }
 
+/* Electron window dragging support */
+.drag-region {
+  -webkit-app-region: drag;
+}
+
+/* Allow clicking on buttons/inputs inside drag regions */
+.drag-region button,
+.drag-region input,
+.drag-region a,
+.drag-region [role="button"] {
+  -webkit-app-region: no-drag;
+}
+
 #nprogress {
   pointer-events: none;
 }

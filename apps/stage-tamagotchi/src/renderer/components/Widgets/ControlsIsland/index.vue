@@ -9,7 +9,7 @@ import { storeToRefs } from 'pinia'
 import ControlButton from './ControlButton.vue'
 import ControlButtonTooltip from './ControlButtonTooltip.vue'
 
-import { electronOpenSettings, electronStartDraggingWindow } from '../../../../shared/eventa'
+import { electronOpenSettings } from '../../../../shared/eventa'
 
 const isDark = useDark({ disableTransition: false })
 const toggleDark = useToggle(isDark)
@@ -21,15 +21,48 @@ const { context } = createContext(window.electron.ipcRenderer)
 const openSettings = defineInvoke(context, electronOpenSettings)
 
 /**
- * This is a know issue (or expected behavior maybe) to Electron.
- *
- * See `apps/stage-tamagotchi/src/main/windows/main/index.ts` for handler definition
+ * Start dragging the window when button is pressed
  */
-const startDraggingWindow = defineInvoke(context, electronStartDraggingWindow)
+let isDragging = false
+let startX = 0
+let startY = 0
+
+function startDragging(event: MouseEvent) {
+  isDragging = true
+  startX = event.screenX
+  startY = event.screenY
+
+  // Prevent default to avoid button click behavior
+  event.preventDefault()
+
+  // Add listeners for dragging
+  window.addEventListener('mousemove', onDrag)
+  window.addEventListener('mouseup', stopDragging)
+}
+
+function onDrag(event: MouseEvent) {
+  if (!isDragging)
+    return
+
+  const deltaX = event.screenX - startX
+  const deltaY = event.screenY - startY
+
+  // Tell Electron to move the window
+  window.electron.ipcRenderer.send('move-window', { deltaX, deltaY })
+
+  startX = event.screenX
+  startY = event.screenY
+}
+
+function stopDragging() {
+  isDragging = false
+  window.removeEventListener('mousemove', onDrag)
+  window.removeEventListener('mouseup', stopDragging)
+}
 </script>
 
 <template>
-  <div fixed bottom-2 right-2>
+  <div fixed bottom-2 right-2 style="z-index: 100;">
     <div flex flex-col gap-1>
       <ControlButtonTooltip>
         <ControlButton @click="openSettings">
@@ -57,12 +90,12 @@ const startDraggingWindow = defineInvoke(context, electronStartDraggingWindow)
       </ControlButtonTooltip>
 
       <ControlButtonTooltip>
-        <ControlButton cursor-move @mousedown="startDraggingWindow">
+        <ControlButton cursor-move @mousedown="startDragging">
           <div i-ph:arrows-out-cardinal size-5 text="neutral-800 dark:neutral-300" />
         </ControlButton>
 
         <template #tooltip>
-          Drag to move window
+          Hold and drag to move window
         </template>
       </ControlButtonTooltip>
 

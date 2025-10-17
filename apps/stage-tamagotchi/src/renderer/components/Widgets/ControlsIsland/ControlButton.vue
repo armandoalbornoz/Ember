@@ -7,6 +7,7 @@
       'rounded-xl backdrop-blur-md',
       'transition-all hover:transition-none transition-duration-300 transition-ease-out',
     ]"
+    style="-webkit-app-region: no-drag;"
   >
     <slot />
   </button>

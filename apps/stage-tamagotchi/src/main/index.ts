@@ -38,13 +38,37 @@ const log = useLogg('main').useGlobalConfig()
 // https://github.com/electron/electron/issues/41763#issuecomment-2051725363
 // https://github.com/electron/electron/issues/41763#issuecomment-3143338995
 if (isLinux) {
-  app.commandLine.appendSwitch('enable-features', 'SharedArrayBuffer')
+  // Enable WebGPU and shared memory
+  app.commandLine.appendSwitch('enable-features', 'SharedArrayBuffer,VaapiVideoDecoder,VaapiVideoEncoder,CanvasOopRasterization')
   app.commandLine.appendSwitch('enable-unsafe-webgpu')
-  app.commandLine.appendSwitch('enable-features', 'Vulkan')
+
+  // Use Vulkan but with workarounds for stability
+  app.commandLine.appendSwitch('use-vulkan')
+  app.commandLine.appendSwitch('enable-zero-copy')
+
+  // Fix GPU crashes after sleep/wake and Vulkan hangs
+  app.commandLine.appendSwitch('disable-gpu-vsync')
+  app.commandLine.appendSwitch('ignore-gpu-blocklist')
+  app.commandLine.appendSwitch('disable-gpu-sandbox')
+  app.commandLine.appendSwitch('disable-software-rasterizer')
+
+  // Reduce buffer limits to avoid the artificial reduction warnings
+  app.commandLine.appendSwitch('force-max-texture-size', '4096')
 }
 
 app.dock?.setIcon(icon)
 electronApp.setAppUserModelId('ai.moeru.airi')
+
+// Handle GPU crashes gracefully (common after sleep/wake on Linux)
+app.on('gpu-process-crashed', (_event, killed) => {
+  log.warn(`GPU process crashed (killed: ${killed}). App will attempt to recover.`)
+  // Electron will automatically restart the GPU process
+})
+
+app.on('render-process-gone', (_event, _webContents, details) => {
+  log.error('Render process gone:', details)
+  // You can add recovery logic here if needed
+})
 
 function setupTray(params: {
   mainWindow: BrowserWindow
